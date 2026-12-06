@@ -22,11 +22,14 @@ import hu.rushhour.model.Vehicle;
 import hu.rushhour.persistence.DatabaseManager;
 import hu.rushhour.persistence.FileManager;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 
 class GameTest {
@@ -35,6 +38,9 @@ class GameTest {
     private FileManager fileManager;
     private DatabaseManager databaseManager;
     private Board board;
+
+    @TempDir
+    Path tempDirectory;
 
     @BeforeEach
     void setUp() {
@@ -121,29 +127,72 @@ class GameTest {
     }
 
     @Test
-    void startsDefaultGame() throws IOException {
-        when(fileManager.loadDefaultBoard()).thenReturn(board);
+    void startsDefaultGame() {
+        when(fileManager.loadDefaultBoardOrFallback())
+                .thenReturn(board);
 
         runGame("Player1\n1\nexit\n5\n");
 
-        verify(fileManager).loadDefaultBoard();
+        verify(fileManager).loadDefaultBoardOrFallback();
     }
 
     @Test
-    void loadsExternalBoard() throws IOException {
-        when(fileManager.loadBoard("board.txt")).thenReturn(board);
+    void loadsExternalBoard() {
+        when(fileManager.loadBoardOrFallback("board.txt"))
+                .thenReturn(board);
 
         runGame("Player1\n2\nboard.txt\nexit\n5\n");
 
-        verify(fileManager).loadBoard("board.txt");
+        verify(fileManager).loadBoardOrFallback("board.txt");
     }
 
     @Test
-    void handlesBoardLoadingError() throws IOException {
-        when(fileManager.loadDefaultBoard())
-                .thenThrow(new IOException("Test error"));
+    void startsFallbackGameWhenFileIsMissing() {
+        fileManager = new FileManager();
 
-        assertDoesNotThrow(() -> runGame("Player1\n1\n5\n"));
+        Path file = tempDirectory.resolve("missing.txt");
+
+        when(computer.chooseMove(any(Board.class)))
+                .thenReturn(null);
+
+        runGame("Player1\n2\n" + file + "\nA 1\n5\n");
+
+        ArgumentCaptor<Board> captor =
+                ArgumentCaptor.forClass(Board.class);
+
+        verify(computer).chooseMove(captor.capture());
+
+        Board fallbackBoard = captor.getValue();
+
+        assertEquals(6, fallbackBoard.getRows());
+        assertEquals(12, fallbackBoard.getColumns());
+        assertEquals(8, fallbackBoard.getVehicles().size());
+        assertEquals(2, fallbackBoard.getVehicle('A').column());
+    }
+
+    @Test
+    void startsFallbackGameWhenFileIsInvalid() throws IOException {
+        fileManager = new FileManager();
+
+        Path file = tempDirectory.resolve("invalid.txt");
+        Files.write(file, List.of("INVALID DATA"));
+
+        when(computer.chooseMove(any(Board.class)))
+                .thenReturn(null);
+
+        runGame("Player1\n2\n" + file + "\nA 1\n5\n");
+
+        ArgumentCaptor<Board> captor =
+                ArgumentCaptor.forClass(Board.class);
+
+        verify(computer).chooseMove(captor.capture());
+
+        Board fallbackBoard = captor.getValue();
+
+        assertEquals(6, fallbackBoard.getRows());
+        assertEquals(12, fallbackBoard.getColumns());
+        assertEquals(8, fallbackBoard.getVehicles().size());
+        assertEquals(2, fallbackBoard.getVehicle('A').column());
     }
 
     @Test
@@ -167,7 +216,8 @@ class GameTest {
 
     @Test
     void savesGame() throws IOException {
-        when(fileManager.loadDefaultBoard()).thenReturn(board);
+        when(fileManager.loadDefaultBoardOrFallback())
+                .thenReturn(board);
 
         runGame("Player1\n1\nsave test\nexit\n5\n");
 
@@ -176,7 +226,8 @@ class GameTest {
 
     @Test
     void handlesSaveError() throws IOException {
-        when(fileManager.loadDefaultBoard()).thenReturn(board);
+        when(fileManager.loadDefaultBoardOrFallback())
+                .thenReturn(board);
 
         doThrow(new IOException("Test error"))
                 .when(fileManager).saveGame(board, "test", 'A');
@@ -187,7 +238,8 @@ class GameTest {
 
     @Test
     void rejectsInvalidSaveCommand() throws IOException {
-        when(fileManager.loadDefaultBoard()).thenReturn(board);
+        when(fileManager.loadDefaultBoardOrFallback())
+                .thenReturn(board);
 
         runGame("Player1\n1\nsave\nexit\n5\n");
 
@@ -196,8 +248,9 @@ class GameTest {
     }
 
     @Test
-    void rejectsInvalidMoveInput() throws IOException {
-        when(fileManager.loadDefaultBoard()).thenReturn(board);
+    void rejectsInvalidMoveInput() {
+        when(fileManager.loadDefaultBoardOrFallback())
+                .thenReturn(board);
 
         runGame("Player1\n1\ninvalid\nA x\nA 0\nexit\n5\n");
 
@@ -205,8 +258,9 @@ class GameTest {
     }
 
     @Test
-    void rejectsIllegalMove() throws IOException {
-        when(fileManager.loadDefaultBoard()).thenReturn(board);
+    void rejectsIllegalMove() {
+        when(fileManager.loadDefaultBoardOrFallback())
+                .thenReturn(board);
 
         runGame("Player1\n1\nA -10\nexit\n5\n");
 
@@ -214,8 +268,9 @@ class GameTest {
     }
 
     @Test
-    void recordsHumanVictory() throws IOException, SQLException {
-        when(fileManager.loadDefaultBoard()).thenReturn(board);
+    void recordsHumanVictory() throws SQLException {
+        when(fileManager.loadDefaultBoardOrFallback())
+                .thenReturn(board);
 
         runGame("Player1\n1\nA 11\n5\n");
 
@@ -224,10 +279,9 @@ class GameTest {
     }
 
     @Test
-    void handlesWinRecordingError()
-            throws IOException, SQLException {
-
-        when(fileManager.loadDefaultBoard()).thenReturn(board);
+    void handlesWinRecordingError() throws SQLException {
+        when(fileManager.loadDefaultBoardOrFallback())
+                .thenReturn(board);
 
         doThrow(new SQLException("Test error"))
                 .when(databaseManager).addWin("Player1");
@@ -239,10 +293,9 @@ class GameTest {
     }
 
     @Test
-    void handlesComputerVictory()
-            throws IOException, SQLException {
-
-        when(fileManager.loadDefaultBoard()).thenReturn(board);
+    void handlesComputerVictory() throws SQLException {
+        when(fileManager.loadDefaultBoardOrFallback())
+                .thenReturn(board);
 
         when(computer.chooseMove(board))
                 .thenReturn(new Move('B', -11));
@@ -254,8 +307,9 @@ class GameTest {
     }
 
     @Test
-    void handlesComputerMove() throws IOException {
-        when(fileManager.loadDefaultBoard()).thenReturn(board);
+    void handlesComputerMove() {
+        when(fileManager.loadDefaultBoardOrFallback())
+                .thenReturn(board);
 
         when(computer.chooseMove(board))
                 .thenReturn(new Move('B', -1));
@@ -267,8 +321,10 @@ class GameTest {
     }
 
     @Test
-    void handlesMissingComputerMove() throws IOException {
-        when(fileManager.loadDefaultBoard()).thenReturn(board);
+    void handlesMissingComputerMove() {
+        when(fileManager.loadDefaultBoardOrFallback())
+                .thenReturn(board);
+
         when(computer.chooseMove(board)).thenReturn(null);
 
         runGame("Player1\n1\nA 1\n5\n");
@@ -277,10 +333,10 @@ class GameTest {
     }
 
     @Test
-    void handlesBoardWithoutMoves() throws IOException {
+    void handlesBoardWithoutMoves() {
         Board emptyBoard = new Board(6, 12);
 
-        when(fileManager.loadDefaultBoard())
+        when(fileManager.loadDefaultBoardOrFallback())
                 .thenReturn(emptyBoard);
 
         runGame("Player1\n1\n5\n");

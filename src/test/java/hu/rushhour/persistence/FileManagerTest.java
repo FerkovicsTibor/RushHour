@@ -3,8 +3,11 @@ package hu.rushhour.persistence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.spy;
 
 import hu.rushhour.model.Board;
 import hu.rushhour.model.DefaultExits;
@@ -387,5 +390,104 @@ class FileManagerTest {
         } finally {
             Files.deleteIfExists(path);
         }
+    }
+
+    @Test
+    void loadsValidDefaultBoardWithoutFallback() throws IOException {
+        Board expected = fileManager.loadDefaultBoard();
+        Board actual = fileManager.loadDefaultBoardOrFallback();
+
+        assertEquals(expected.getRows(), actual.getRows());
+        assertEquals(expected.getColumns(), actual.getColumns());
+        assertEquals(expected.getVehicles(), actual.getVehicles());
+        assertEquals(expected.getExits(), actual.getExits());
+    }
+
+    @Test
+    void loadsValidExternalBoardWithoutFallback() throws IOException {
+        Path file = tempDirectory.resolve("valid.txt");
+
+        Files.write(file, List.of(
+                "4 6",
+                "A 1 1 2 H",
+                "B 3 4 2 H"
+        ));
+
+        Board board = fileManager.loadBoardOrFallback(file.toString());
+
+        assertEquals(4, board.getRows());
+        assertEquals(6, board.getColumns());
+        assertEquals(2, board.getVehicles().size());
+    }
+
+    @Test
+    void returnsFallbackWhenFileIsMissing() {
+        Path file = tempDirectory.resolve("missing.txt");
+
+        Board board = fileManager.loadBoardOrFallback(file.toString());
+
+        assertFallbackBoard(board);
+    }
+
+    @Test
+    void returnsFallbackWhenFileIsInvalid() throws IOException {
+        Path file = tempDirectory.resolve("invalid.txt");
+
+        Files.write(file, List.of(
+                "6 12",
+                "INVALID DATA"
+        ));
+
+        Board board = fileManager.loadBoardOrFallback(file.toString());
+
+        assertFallbackBoard(board);
+    }
+
+    @Test
+    void returnsFallbackWhenDefaultBoardIsMissing() throws IOException {
+        FileManager manager = spy(new FileManager());
+
+        doThrow(new IOException("Missing default board"))
+                .when(manager).loadDefaultBoard();
+
+        Board board = manager.loadDefaultBoardOrFallback();
+
+        assertFallbackBoard(board);
+    }
+
+    @Test
+    void returnsFallbackWhenDefaultBoardIsInvalid() throws IOException {
+        FileManager manager = spy(new FileManager());
+
+        doThrow(new IllegalArgumentException("Invalid default board"))
+                .when(manager).loadDefaultBoard();
+
+        Board board = manager.loadDefaultBoardOrFallback();
+
+        assertFallbackBoard(board);
+    }
+
+    @Test
+    void createsIndependentFallbackBoards() {
+        String fileName = tempDirectory.resolve("missing.txt").toString();
+
+        Board first = fileManager.loadBoardOrFallback(fileName);
+        Board second = fileManager.loadBoardOrFallback(fileName);
+
+        assertNotSame(first, second);
+        assertEquals(first.getVehicles(), second.getVehicles());
+        assertEquals(first.getExits(), second.getExits());
+    }
+
+    private void assertFallbackBoard(Board board) {
+        assertNotNull(board);
+        assertEquals(6, board.getRows());
+        assertEquals(12, board.getColumns());
+        assertEquals(8, board.getVehicles().size());
+        assertNotNull(board.getVehicle('A'));
+        assertNotNull(board.getVehicle('B'));
+        assertEquals(DefaultExits.create(), board.getExits());
+        assertFalse(board.isGameOver());
+        assertFalse(board.getPossibleMoves('A').isEmpty());
     }
 }

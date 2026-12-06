@@ -131,26 +131,19 @@ public class Game {
     }
 
     private void loadAndPlay(boolean defaultBoard) {
-        try {
-            Board board;
+        Board board;
 
-            if (defaultBoard) {
-                board = fileManager.loadDefaultBoard();
-                LOGGER.info("Alapértelmezett pálya betöltve.");
-            } else {
-                System.out.print("Add meg a pályafájl elérési útját: ");
-                String fileName = scanner.nextLine().trim();
+        if (defaultBoard) {
+            board = fileManager.loadDefaultBoardOrFallback();
+        } else {
+            System.out.print("Add meg a pályafájl elérési útját: ");
+            String fileName = scanner.nextLine().trim();
 
-                board = fileManager.loadBoard(fileName);
-                LOGGER.info("Külső pálya betöltve: {}", fileName);
-            }
-
-            play(board, 'A');
-
-        } catch (IOException | IllegalArgumentException e) {
-            LOGGER.warn("Pályabetöltési hiba.", e);
-            System.out.println("Betöltési hiba: " + e.getMessage());
+            board = fileManager.loadBoardOrFallback(fileName);
         }
+
+        LOGGER.info("A játékpálya előkészítve.");
+        play(board, 'A');
     }
 
     private void loadSavedGame() {

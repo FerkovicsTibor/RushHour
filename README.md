@@ -1,61 +1,80 @@
 # Rush Hour
 
-Java 21 nyelven készített parancssoros Rush Hour
-logikai játék, amelyben a játékos a számítógép ellen játszik.
+A projekt egy Java 21-ben készült parancssoros logikai játék,
+amelyben a játékos a számítógép ellen játszik.
 
 ## Felhasznált technológiák
 
 - Java 21
 - Maven
 - SQLite
-- JUnit 5
-- Mockito
+- JUnit 5 és Mockito
 - JaCoCo
 - Checkstyle
 - SLF4J és Logback
 - Git és GitHub
 
-## Játékszabályok
+## A játék működése
 
 A játék egy N x M méretű táblán zajlik.
-A játékos céljárműve az A, a számítógépé a B.
+A játékos az A, a számítógép pedig a B járművel próbál
+kijutni a tábláról.
 
-Az A járműnek a tábla jobb oldalán,
-a B járműnek a bal oldalán kell kijutnia.
+Alapból az A jármű kijárata a jobb oldalon,
+a B járműé a bal oldalon található.
+Ez a pályafájlban módosítható.
 
-A járművek csak a saját tengelyük mentén mozoghatnak.
-Nem fedhetik át egymást, és nem ugorhatnak át
-más járműveken.
+A járművek csak a saját tengelyük mentén mozoghatnak,
+nem mehetnek át egymáson és nem fedhetik egymást.
 
-A játékos és a számítógép felváltva lép.
-A számítógép véletlenszerű szabályos lépést választ.
+A játékos és a gép felváltva lép.
+A gép véletlenszerűen választ a szabályos lépések közül.
+
+A táblán a sorokat számok, az oszlopokat kisbetűk jelölik.
+Nagyobb táblán a z után aa, ab stb. következik.
 
 ## Funkciók
 
 - Új játék indítása
-- Külső pályafájl betöltése
-- Játékállás mentése megadott névvel
-- Mentett játék folytatása
-- Játékossorrend tárolása
-- Játékosnevek és győzelmek tárolása
-- Adatbázisalapú ranglista
-- Események és hibák naplózása
+- Saját pálya betöltése fájlból
+- Tartalékpálya használata betöltési hiba esetén
+- Játék mentése és folytatása
+- Játékosok és győzelmek tárolása
+- Ranglista
+- Naplózás
 
-## Fordítás
+## A projekt felépítése
 
-A projekt fordításához Java 21 és Maven szükséges.
+A forráskód három fő csomagra van bontva:
+
+- game: a játék vezérlése és a gépi játékos
+- model: a tábla, a járművek és az értékobjektumok
+- persistence: fájlkezelés és adatbázis-kezelés
+
+A Main osztály indítja el a programot.
+
+Az értékobjektumok Java record segítségével készültek.
+A mentett játékállás nem az eredeti táblát tárolja,
+hanem annak adatait. A listák másolása List.copyOf
+segítségével történik, így a mentett állapot nem módosítható.
+
+A tesztek a forráskódhoz hasonló csomagokban találhatók.
+
+## Fordítás és futtatás
+
+A projekthez Java 21 és Maven szükséges.
+
+Fordítás:
 
 ```bash
 mvn clean install
 ```
 
-## Futtatás
+Futtatás:
 
 ```bash
 java -jar target/rush-hour-1.0-SNAPSHOT-jar-with-dependencies.jar
 ```
-
-A futtatáshoz Java 21 szükséges.
 
 ## Főmenü
 
@@ -75,16 +94,17 @@ A futtatáshoz Java 21 szükséges.
 | save teszt | Játék mentése teszt néven |
 | exit | Visszatérés a főmenübe |
 
-A pozitív irány jobbra vagy lefelé,
-a negatív irány balra vagy felfelé történő
-mozgást jelent.
+A pozitív érték jobbra vagy lefelé,
+a negatív érték balra vagy felfelé mozgatja a járművet.
 
-## Pályafájl formátuma
+## Pályafájl
 
 Példa egy 6 x 12 méretű pályára:
 
 ```text
 6 12
+EXIT A RIGHT
+EXIT B LEFT
 A 3 2 2 H
 B 4 10 2 H
 C 1 5 3 V
@@ -95,34 +115,50 @@ G 6 6 3 H
 H 1 1 2 V
 ```
 
-Az első sor a tábla méretét tartalmazza.
+Az első sorban a tábla mérete található.
 
-A további sorok formátuma:
+A kijáratok az EXIT sorokban adhatók meg.
+A RIGHT jobb oldali, a LEFT bal oldali kijáratot jelent.
+Ha ezek a sorok hiányoznak, az alapértelmezett
+kijáratok lesznek használva.
+
+A járművek megadásának formátuma:
 
 ```text
 azonosító sor oszlop hossz irány
 ```
 
-A koordináták számozása 1-től kezdődik.
+A fájlban a koordináták 1-től kezdődnek.
 
-- H: vízszintes jármű
-- V: függőleges jármű
+- H: vízszintes
+- V: függőleges
+
+Ha a pályafájl nem található vagy hibás,
+a program egy beépített 6 x 12-es pályával indul el.
+A hibát WARN szinten naplózza.
 
 ## Adatbázis
 
-A program SQLite adatbázist használ.
-Az adatbázis automatikusan létrejön
-rushhour.db néven.
+A program SQLite adatbázist használ,
+amely automatikusan létrejön rushhour.db néven.
 
-Az adatbázis a játékosok nevét és
-győzelmeik számát tárolja.
+Ebben tárolódnak a játékosok nevei és a győzelmeik.
+A ranglista a győzelmek száma szerint csökkenő
+sorrendben jelenik meg.
 
-## Mentések és naplózás
+## Mentés és naplózás
 
-A mentett játékállások a saves könyvtárba kerülnek.
-Mentés a játékos körében lehetséges.
+A játék a saját körünkben menthető.
+A mentések a saves könyvtárba kerülnek.
 
-A program naplófájlja:
+A mentési fájl tartalmazza a tábla méretét,
+a járműveket, a kijáratokat és azt is,
+hogy melyik játékos következik.
+
+Betöltéskor a mentett adatokból új tábla jön létre.
+Hibás mentés esetén a program visszatér a főmenübe.
+
+A naplófájl helye:
 
 ```text
 logs/rushhour.log
@@ -130,42 +166,38 @@ logs/rushhour.log
 
 ## Tesztelés
 
-Az egységtesztek futtatása:
+A tesztek JUnit 5 és Mockito használatával készültek.
+
+Futtatásuk:
 
 ```bash
 mvn test
 ```
 
-A projekt JUnit 5 és Mockito segítségével
-teszteli a játék működését.
+A tesztek a játéklogikát, a fájlkezelést,
+a mentéseket, az adatbázist és a hibakezelést
+is ellenőrzik.
 
 ## Tesztlefedettség
 
-A JaCoCo jelentés előállítása:
+A JaCoCo jelentés elkészítése:
 
 ```bash
 mvn clean verify
 ```
 
-A jelentés böngészőben megnyitható:
+A jelentés itt található:
 
 ```text
 target/site/jacoco/index.html
 ```
-
-A projekt legutóbb mért tesztlefedettsége:
-
-- Utasításlefedettség: 97%
-- Elágazáslefedettség: 92%
-- Sorlefedettség: 95,8%
 
 A Maven konfiguráció legalább 80%-os
 utasítás- és sorlefedettséget követel meg.
 
 ## Kódminőség
 
-A Java-forráskód ellenőrzése Checkstyle
-segítségével történik.
+A forráskód ellenőrzésére Checkstyle-t használok.
 
 ```bash
 mvn checkstyle:check
@@ -173,5 +205,4 @@ mvn checkstyle:check
 
 ## A projekt célja
 
-A projekt egyetemi programozási beadandó
-keretében készült.
+A játék egyetemi programozási beadandóként készült.

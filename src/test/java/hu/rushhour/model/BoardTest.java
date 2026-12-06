@@ -8,6 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -281,7 +284,6 @@ class BoardTest {
 
         customBoard.addVehicle(
                 new Vehicle('X', 2, 1, 2, true));
-
         customBoard.addVehicle(
                 new Vehicle('C', 0, 4, 3, false));
 
@@ -334,5 +336,58 @@ class BoardTest {
         assertEquals(
                 List.of(new Exit('X', Edge.RIGHT)),
                 customBoard.getExits());
+    }
+
+    @Test
+    void printsLowercaseColumnLabelsAndNumberedRows() {
+        String output = captureBoardOutput(board);
+        String[] lines = output.split("\\R");
+
+        assertEquals(
+                "a b c d e f g h i j k l",
+                lines[0].trim().replaceAll("\\s+", " "));
+
+        assertEquals(7, lines.length);
+
+        for (int row = 1; row <= 6; row++) {
+            assertEquals(
+                    String.valueOf(row),
+                    lines[row].trim().split("\\s+")[0]);
+        }
+    }
+
+    @Test
+    void printsColumnLabelsBeyondZ() {
+        Board wideBoard = new Board(2, 28);
+
+        String output = captureBoardOutput(wideBoard);
+        String[] labels = output.split("\\R")[0]
+                .trim().split("\\s+");
+
+        assertEquals(28, labels.length);
+        assertEquals("a", labels[0]);
+        assertEquals("z", labels[25]);
+        assertEquals("aa", labels[26]);
+        assertEquals("ab", labels[27]);
+    }
+
+    private String captureBoardOutput(Board targetBoard) {
+        ByteArrayOutputStream output =
+                new ByteArrayOutputStream();
+
+        PrintStream originalOut = System.out;
+
+        try (PrintStream printStream =
+                     new PrintStream(output, true,
+                             StandardCharsets.UTF_8)) {
+
+            System.setOut(printStream);
+            targetBoard.printBoard();
+
+        } finally {
+            System.setOut(originalOut);
+        }
+
+        return output.toString(StandardCharsets.UTF_8);
     }
 }

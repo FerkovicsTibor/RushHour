@@ -10,13 +10,19 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class FileManager {
+
+    private static final Logger LOGGER =
+            LoggerFactory.getLogger(FileManager.class);
 
     public Board loadDefaultBoard() throws IOException {
         InputStream stream = getClass().getResourceAsStream("/board.txt");
@@ -36,6 +42,48 @@ public class FileManager {
         List<String> lines = Files.readAllLines(Path.of(fileName));
 
         return parseBoard(lines);
+    }
+
+    public Board loadDefaultBoardOrFallback() {
+        try {
+            return loadDefaultBoard();
+        } catch (IOException | IllegalArgumentException
+                 | UncheckedIOException e) {
+
+            LOGGER.warn(
+                    "Az alapértelmezett pálya nem tölthető be. "
+                            + "Tartalékpálya használata.", e);
+
+            return createFallbackBoard();
+        }
+    }
+
+    public Board loadBoardOrFallback(String fileName) {
+        try {
+            return loadBoard(fileName);
+        } catch (IOException | IllegalArgumentException e) {
+            LOGGER.warn(
+                    "A pályafájl nem tölthető be: {}. "
+                            + "Tartalékpálya használata.", fileName, e);
+
+            return createFallbackBoard();
+        }
+    }
+
+    private Board createFallbackBoard() {
+        return parseBoard(List.of(
+                "6 12",
+                "EXIT A RIGHT",
+                "EXIT B LEFT",
+                "A 3 2 2 H",
+                "B 4 10 2 H",
+                "C 1 5 3 V",
+                "D 3 8 3 V",
+                "E 1 9 2 H",
+                "F 4 3 3 V",
+                "G 6 6 3 H",
+                "H 1 1 2 V"
+        ));
     }
 
     public Board parseBoard(List<String> lines) {

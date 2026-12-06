@@ -250,6 +250,18 @@ public class Board {
         return winner;
     }
 
+    private String getColumnLabel(int column) {
+        StringBuilder label = new StringBuilder();
+        int index = column;
+
+        do {
+            label.append((char) ('a' + index % 26));
+            index = index / 26 - 1;
+        } while (index >= 0);
+
+        return label.reverse().toString();
+    }
+
     public void printBoard() {
         char[][] grid = new char[rows][columns];
 
@@ -271,14 +283,13 @@ public class Board {
         System.out.printf("%4s", "");
 
         for (int column = 0; column < columns; column++) {
-            System.out.printf("%4s", column + 1);
+            System.out.printf("%4s", getColumnLabel(column));
         }
 
         System.out.println();
 
         for (int row = 0; row < rows; row++) {
             System.out.printf("%4d", row + 1);
-
             for (int column = 0; column < columns; column++) {
                 System.out.printf("%4c", grid[row][column]);
             }
