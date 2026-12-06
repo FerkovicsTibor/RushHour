@@ -1,5 +1,11 @@
-package hu.rushhour;
+package hu.rushhour.persistence;
 
+import hu.rushhour.model.Board;
+import hu.rushhour.model.DefaultExits;
+import hu.rushhour.model.Edge;
+import hu.rushhour.model.Exit;
+import hu.rushhour.model.SavedGame;
+import hu.rushhour.model.Vehicle;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -46,7 +52,8 @@ public class FileManager {
         int rows = Integer.parseInt(dimensions[0]);
         int columns = Integer.parseInt(dimensions[1]);
 
-        Board board = new Board(rows, columns);
+        List<Exit> exits = new ArrayList<>();
+        List<Vehicle> vehicles = new ArrayList<>();
 
         for (int i = 1; i < lines.size(); i++) {
             String line = lines.get(i).trim();
@@ -57,26 +64,60 @@ public class FileManager {
 
             String[] data = line.split("\\s+");
 
-            if (data.length != 5 || data[0].length() != 1) {
-                throw new IllegalArgumentException("Érvénytelen járműadat!");
+            if (data[0].equals("EXIT")) {
+                exits.add(parseExit(data));
+            } else {
+                vehicles.add(parseVehicle(data));
             }
-
-            char id = Character.toUpperCase(data[0].charAt(0));
-            int row = Integer.parseInt(data[1]) - 1;
-            int column = Integer.parseInt(data[2]) - 1;
-            int length = Integer.parseInt(data[3]);
-
-            if (!data[4].equalsIgnoreCase("H")
-                    && !data[4].equalsIgnoreCase("V")) {
-                throw new IllegalArgumentException("Érvénytelen irány!");
-            }
-
-            boolean horizontal = data[4].equalsIgnoreCase("H");
-
-            board.addVehicle(
-                    new Vehicle(id, row, column, length, horizontal));
         }
 
+        if (exits.isEmpty()) {
+            exits = DefaultExits.create();
+        }
+
+        Board board = new Board(rows, columns, exits);
+
+        for (Vehicle vehicle : vehicles) {
+            board.addVehicle(vehicle);
+        }
+
+        validateTargetVehicles(board);
+
+        return board;
+    }
+
+    private Exit parseExit(String[] data) {
+        if (data.length != 3 || data[1].length() != 1) {
+            throw new IllegalArgumentException("Érvénytelen kijáratadat!");
+        }
+
+        char id = Character.toUpperCase(data[1].charAt(0));
+        Edge edge = Edge.valueOf(data[2]);
+
+        return new Exit(id, edge);
+    }
+
+    private Vehicle parseVehicle(String[] data) {
+        if (data.length != 5 || data[0].length() != 1) {
+            throw new IllegalArgumentException("Érvénytelen járműadat!");
+        }
+
+        char id = Character.toUpperCase(data[0].charAt(0));
+        int row = Integer.parseInt(data[1]) - 1;
+        int column = Integer.parseInt(data[2]) - 1;
+        int length = Integer.parseInt(data[3]);
+
+        if (!data[4].equalsIgnoreCase("H")
+                && !data[4].equalsIgnoreCase("V")) {
+            throw new IllegalArgumentException("Érvénytelen irány!");
+        }
+
+        boolean horizontal = data[4].equalsIgnoreCase("H");
+
+        return new Vehicle(id, row, column, length, horizontal);
+    }
+
+    private void validateTargetVehicles(Board board) {
         Vehicle player = board.getVehicle('A');
         Vehicle computer = board.getVehicle('B');
 
@@ -86,7 +127,23 @@ public class FileManager {
                     "Hiányzó vagy érvénytelen céljárművek!");
         }
 
-        return board;
+        boolean playerExit = false;
+        boolean computerExit = false;
+
+        for (Exit exit : board.getExits()) {
+            if (exit.vehicleId() == 'A') {
+                playerExit = true;
+            } else if (exit.vehicleId() == 'B') {
+                computerExit = true;
+            } else {
+                throw new IllegalArgumentException(
+                        "Érvénytelen céljármű a kijáratnál!");
+            }
+        }
+
+        if (!playerExit || !computerExit) {
+            throw new IllegalArgumentException("Hiányzó kijáratok!");
+        }
     }
 
     public void saveGame(Board board, String name, char currentPlayer)
@@ -94,19 +151,21 @@ public class FileManager {
 
         validateSaveName(name);
 
-        if (currentPlayer != 'A' && currentPlayer != 'B') {
-            throw new IllegalArgumentException("Érvénytelen játékos!");
-        }
+        SavedGame savedGame = new SavedGame(board, currentPlayer);
 
         Path directory = Path.of("saves");
         Files.createDirectories(directory);
 
         List<String> lines = new ArrayList<>();
 
-        lines.add("TURN " + currentPlayer);
-        lines.add(board.getRows() + " " + board.getColumns());
+        lines.add("TURN " + savedGame.currentPlayer());
+        lines.add(savedGame.rows() + " " + savedGame.columns());
 
-        for (Vehicle vehicle : board.getVehicles()) {
+        for (Exit exit : savedGame.exits()) {
+            lines.add("EXIT " + exit.vehicleId() + " " + exit.edge());
+        }
+
+        for (Vehicle vehicle : savedGame.vehicles()) {
             lines.add(vehicle.id() + " "
                     + (vehicle.row() + 1) + " "
                     + (vehicle.column() + 1) + " "

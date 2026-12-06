@@ -1,7 +1,16 @@
-package hu.rushhour;
+package hu.rushhour.persistence;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import hu.rushhour.model.Board;
+import hu.rushhour.model.DefaultExits;
+import hu.rushhour.model.Edge;
+import hu.rushhour.model.Exit;
+import hu.rushhour.model.SavedGame;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,6 +34,7 @@ class FileManagerTest {
         assertEquals(12, board.getColumns());
         assertNotNull(board.getVehicle('A'));
         assertNotNull(board.getVehicle('B'));
+        assertEquals(DefaultExits.create(), board.getExits());
     }
 
     @Test
@@ -130,9 +140,10 @@ class FileManagerTest {
             SavedGame loaded = fileManager.loadGame(name);
 
             assertEquals('A', loaded.currentPlayer());
-            assertEquals(board.getRows(), loaded.board().getRows());
-            assertEquals(board.getColumns(), loaded.board().getColumns());
-            assertEquals(board.getVehicles(), loaded.board().getVehicles());
+            assertEquals(board.getRows(), loaded.rows());
+            assertEquals(board.getColumns(), loaded.columns());
+            assertEquals(board.getVehicles(), loaded.vehicles());
+            assertEquals(board.getExits(), loaded.exits());
 
         } finally {
             Files.deleteIfExists(path);
@@ -150,7 +161,6 @@ class FileManagerTest {
             fileManager.saveGame(board, name, 'B');
 
             SavedGame loaded = fileManager.loadGame(name);
-
             assertEquals('B', loaded.currentPlayer());
 
         } finally {
@@ -230,6 +240,149 @@ class FileManagerTest {
 
             assertThrows(IllegalArgumentException.class,
                     () -> fileManager.loadGame(name));
+
+        } finally {
+            Files.deleteIfExists(path);
+        }
+    }
+
+    @Test
+    void parsesExplicitExits() {
+        Board board = fileManager.parseBoard(List.of(
+                "6 12",
+                "EXIT A LEFT",
+                "EXIT B RIGHT",
+                "A 3 2 2 H",
+                "B 4 10 2 H"
+        ));
+
+        assertEquals(List.of(
+                new Exit('A', Edge.LEFT),
+                new Exit('B', Edge.RIGHT)
+        ), board.getExits());
+    }
+
+    @Test
+    void usesDefaultExitsWhenNotSpecified() {
+        Board board = fileManager.parseBoard(List.of(
+                "6 12",
+                "A 3 2 2 H",
+                "B 4 10 2 H"
+        ));
+
+        assertEquals(DefaultExits.create(), board.getExits());
+    }
+
+    @Test
+    void rejectsInvalidExitData() {
+        assertThrows(IllegalArgumentException.class,
+                () -> fileManager.parseBoard(List.of(
+                        "6 12",
+                        "EXIT A",
+                        "A 3 2 2 H",
+                        "B 4 10 2 H"
+                )));
+    }
+
+    @Test
+    void rejectsInvalidExitVehicleId() {
+        assertThrows(IllegalArgumentException.class,
+                () -> fileManager.parseBoard(List.of(
+                        "6 12",
+                        "EXIT AB RIGHT",
+                        "A 3 2 2 H",
+                        "B 4 10 2 H"
+                )));
+    }
+
+    @Test
+    void rejectsInvalidExitEdge() {
+        assertThrows(IllegalArgumentException.class,
+                () -> fileManager.parseBoard(List.of(
+                        "6 12",
+                        "EXIT A UP",
+                        "A 3 2 2 H",
+                        "B 4 10 2 H"
+                )));
+    }
+
+    @Test
+    void rejectsMissingExit() {
+        assertThrows(IllegalArgumentException.class,
+                () -> fileManager.parseBoard(List.of(
+                        "6 12",
+                        "EXIT A RIGHT",
+                        "A 3 2 2 H",
+                        "B 4 10 2 H"
+                )));
+    }
+
+    @Test
+    void rejectsUnknownExitVehicle() {
+        assertThrows(IllegalArgumentException.class,
+                () -> fileManager.parseBoard(List.of(
+                        "6 12",
+                        "EXIT A RIGHT",
+                        "EXIT B LEFT",
+                        "EXIT C RIGHT",
+                        "A 3 2 2 H",
+                        "B 4 10 2 H"
+                )));
+    }
+
+    @Test
+    void savesAndLoadsCustomExits() throws IOException {
+        Board board = fileManager.parseBoard(List.of(
+                "6 12",
+                "EXIT A LEFT",
+                "EXIT B RIGHT",
+                "A 3 2 2 H",
+                "B 4 10 2 H"
+        ));
+
+        String name = "test_" + UUID.randomUUID();
+        Path path = Path.of("saves", name + ".txt");
+
+        try {
+            fileManager.saveGame(board, name, 'A');
+
+            SavedGame loaded = fileManager.loadGame(name);
+
+            assertEquals(board.getExits(), loaded.exits());
+            assertEquals(board.getVehicles(), loaded.vehicles());
+
+            List<String> lines = Files.readAllLines(path);
+
+            assertTrue(lines.contains("EXIT A LEFT"));
+            assertTrue(lines.contains("EXIT B RIGHT"));
+
+        } finally {
+            Files.deleteIfExists(path);
+        }
+    }
+
+    @Test
+    void loadsOldSavedGameFormat() throws IOException {
+        String name = "test_" + UUID.randomUUID();
+
+        Files.createDirectories(Path.of("saves"));
+        Path path = Path.of("saves", name + ".txt");
+
+        try {
+            Files.write(path, List.of(
+                    "TURN A",
+                    "6 12",
+                    "A 3 2 2 H",
+                    "B 4 10 2 H"
+            ));
+
+            SavedGame loaded = fileManager.loadGame(name);
+
+            assertEquals('A', loaded.currentPlayer());
+            assertEquals(6, loaded.rows());
+            assertEquals(12, loaded.columns());
+            assertEquals(2, loaded.vehicles().size());
+            assertEquals(DefaultExits.create(), loaded.exits());
 
         } finally {
             Files.deleteIfExists(path);

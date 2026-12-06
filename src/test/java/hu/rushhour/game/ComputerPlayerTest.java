@@ -1,9 +1,13 @@
-package hu.rushhour;
+package hu.rushhour.game;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import java.util.List;
+
+import hu.rushhour.model.Board;
+import hu.rushhour.model.Move;
+import hu.rushhour.model.Vehicle;
 import org.junit.jupiter.api.Test;
 
 class ComputerPlayerTest {

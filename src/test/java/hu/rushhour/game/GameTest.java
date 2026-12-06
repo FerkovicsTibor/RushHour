@@ -1,14 +1,33 @@
-package hu.rushhour;
+package hu.rushhour.game;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.anyChar;
+import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
+import hu.rushhour.model.Board;
+import hu.rushhour.model.Move;
+import hu.rushhour.model.PlayerScore;
+import hu.rushhour.model.SavedGame;
+import hu.rushhour.model.Vehicle;
+import hu.rushhour.persistence.DatabaseManager;
+import hu.rushhour.persistence.FileManager;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Scanner;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class GameTest {
 
@@ -224,6 +243,7 @@ class GameTest {
             throws IOException, SQLException {
 
         when(fileManager.loadDefaultBoard()).thenReturn(board);
+
         when(computer.chooseMove(board))
                 .thenReturn(new Move('B', -11));
 
@@ -236,6 +256,7 @@ class GameTest {
     @Test
     void handlesComputerMove() throws IOException {
         when(fileManager.loadDefaultBoard()).thenReturn(board);
+
         when(computer.chooseMove(board))
                 .thenReturn(new Move('B', -1));
 
@@ -272,12 +293,51 @@ class GameTest {
         when(fileManager.loadGame("test"))
                 .thenReturn(new SavedGame(board, 'B'));
 
-        when(computer.chooseMove(board))
+        when(computer.chooseMove(any(Board.class)))
                 .thenReturn(new Move('B', -1));
 
         runGame("Player1\n3\ntest\nexit\n5\n");
 
-        assertEquals(8, board.getVehicle('B').column());
-        verify(computer).chooseMove(board);
+        ArgumentCaptor<Board> captor =
+                ArgumentCaptor.forClass(Board.class);
+
+        verify(computer).chooseMove(captor.capture());
+
+        Board restoredBoard = captor.getValue();
+
+        assertNotSame(board, restoredBoard);
+        assertEquals(8, restoredBoard.getVehicle('B').column());
+        assertEquals(9, board.getVehicle('B').column());
+    }
+
+    @Test
+    void resumedGameDoesNotModifySavedState() throws IOException {
+        SavedGame savedGame = new SavedGame(board, 'A');
+
+        when(fileManager.loadGame("test"))
+                .thenReturn(savedGame);
+
+        when(computer.chooseMove(any(Board.class)))
+                .thenReturn(new Move('B', -1));
+
+        runGame("Player1\n3\ntest\nA 1\nexit\n5\n");
+
+        ArgumentCaptor<Board> captor =
+                ArgumentCaptor.forClass(Board.class);
+
+        verify(computer).chooseMove(captor.capture());
+
+        Board restoredBoard = captor.getValue();
+
+        assertNotSame(board, restoredBoard);
+
+        assertEquals(2, restoredBoard.getVehicle('A').column());
+        assertEquals(8, restoredBoard.getVehicle('B').column());
+
+        assertEquals(1, board.getVehicle('A').column());
+        assertEquals(9, board.getVehicle('B').column());
+
+        assertEquals(1, savedGame.vehicles().get(0).column());
+        assertEquals(9, savedGame.vehicles().get(1).column());
     }
 }

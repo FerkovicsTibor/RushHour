@@ -1,5 +1,12 @@
-package hu.rushhour;
+package hu.rushhour.game;
 
+import hu.rushhour.model.Board;
+import hu.rushhour.model.Move;
+import hu.rushhour.model.PlayerScore;
+import hu.rushhour.model.SavedGame;
+import hu.rushhour.model.Vehicle;
+import hu.rushhour.persistence.DatabaseManager;
+import hu.rushhour.persistence.FileManager;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.List;
@@ -156,7 +163,7 @@ public class Game {
             LOGGER.info("Mentett játék betöltve: {}", name);
             System.out.println("Játék sikeresen betöltve!");
 
-            play(savedGame.board(), savedGame.currentPlayer());
+            play(savedGame.restoreBoard(), savedGame.currentPlayer());
 
         } catch (IOException | IllegalArgumentException e) {
             LOGGER.warn("Mentett játék betöltési hibája.", e);
@@ -297,7 +304,6 @@ public class Game {
             fileManager.saveGame(board, name, 'A');
 
             LOGGER.info("Játék elmentve: {}", name);
-
             System.out.println("Játék sikeresen elmentve: "
                     + name + ".txt");
 

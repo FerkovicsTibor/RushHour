@@ -1,7 +1,15 @@
-package hu.rushhour;
+package hu.rushhour.model;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -128,6 +136,7 @@ class BoardTest {
         assertThrows(UnsupportedOperationException.class,
                 () -> board.getVehicles().clear());
     }
+
     @Test
     void rejectsDuplicateVehicle() {
         assertThrows(IllegalArgumentException.class,
@@ -207,4 +216,123 @@ class BoardTest {
         assertNull(board.getVehicle('A'));
     }
 
+    @Test
+    void usesDefaultExits() {
+        assertEquals(DefaultExits.create(), board.getExits());
+    }
+
+    @Test
+    void supportsCustomRightExit() {
+        Board customBoard = new Board(6, 12,
+                List.of(new Exit('X', Edge.RIGHT)));
+
+        customBoard.addVehicle(
+                new Vehicle('X', 2, 1, 2, true));
+
+        assertTrue(customBoard.canExit(new Move('X', 11)));
+        assertTrue(customBoard.applyMove(new Move('X', 11)));
+        assertTrue(customBoard.isGameOver());
+        assertEquals('X', customBoard.getWinner());
+        assertNull(customBoard.getVehicle('X'));
+    }
+
+    @Test
+    void supportsCustomLeftExit() {
+        Board customBoard = new Board(6, 12,
+                List.of(new Exit('Y', Edge.LEFT)));
+
+        customBoard.addVehicle(
+                new Vehicle('Y', 3, 9, 2, true));
+
+        assertTrue(customBoard.canExit(new Move('Y', -11)));
+        assertTrue(customBoard.applyMove(new Move('Y', -11)));
+        assertEquals('Y', customBoard.getWinner());
+    }
+
+    @Test
+    void includesCustomExitInPossibleMoves() {
+        Board customBoard = new Board(6, 12,
+                List.of(new Exit('X', Edge.RIGHT)));
+
+        customBoard.addVehicle(
+                new Vehicle('X', 2, 1, 2, true));
+
+        assertTrue(customBoard.getPossibleMoves('X')
+                .contains(new Move('X', 11)));
+    }
+
+    @Test
+    void rejectsExitInWrongDirection() {
+        Board customBoard = new Board(6, 12,
+                List.of(new Exit('X', Edge.LEFT)));
+
+        customBoard.addVehicle(
+                new Vehicle('X', 2, 1, 2, true));
+
+        assertFalse(customBoard.canExit(new Move('X', 11)));
+        assertFalse(customBoard.canMove(new Move('X', 11)));
+        assertTrue(customBoard.canExit(new Move('X', -3)));
+    }
+
+    @Test
+    void rejectsBlockedCustomExit() {
+        Board customBoard = new Board(6, 12,
+                List.of(new Exit('X', Edge.RIGHT)));
+
+        customBoard.addVehicle(
+                new Vehicle('X', 2, 1, 2, true));
+
+        customBoard.addVehicle(
+                new Vehicle('C', 0, 4, 3, false));
+
+        assertFalse(customBoard.canExit(new Move('X', 11)));
+        assertFalse(customBoard.applyMove(new Move('X', 11)));
+        assertFalse(customBoard.isGameOver());
+    }
+
+    @Test
+    void rejectsExitForVehicleWithoutAssignedExit() {
+        Board customBoard = new Board(6, 12,
+                List.of(new Exit('X', Edge.RIGHT)));
+
+        customBoard.addVehicle(
+                new Vehicle('A', 2, 1, 2, true));
+
+        assertFalse(customBoard.canExit(new Move('A', 11)));
+        assertFalse(customBoard.canMove(new Move('A', 11)));
+        assertFalse(customBoard.getPossibleMoves('A')
+                .contains(new Move('A', 11)));
+    }
+
+    @Test
+    void rejectsExitForVerticalVehicle() {
+        Board customBoard = new Board(6, 12,
+                List.of(new Exit('X', Edge.RIGHT)));
+
+        customBoard.addVehicle(
+                new Vehicle('X', 2, 1, 2, false));
+
+        assertFalse(customBoard.canExit(new Move('X', 11)));
+        assertFalse(customBoard.canMove(new Move('X', 11)));
+    }
+
+    @Test
+    void returnsImmutableExitList() {
+        assertThrows(UnsupportedOperationException.class,
+                () -> board.getExits().clear());
+    }
+
+    @Test
+    void copiesOriginalExitList() {
+        List<Exit> exits = new ArrayList<>();
+        exits.add(new Exit('X', Edge.RIGHT));
+
+        Board customBoard = new Board(6, 12, exits);
+
+        exits.clear();
+
+        assertEquals(
+                List.of(new Exit('X', Edge.RIGHT)),
+                customBoard.getExits());
+    }
 }

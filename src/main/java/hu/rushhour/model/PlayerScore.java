@@ -1,4 +1,4 @@
-package hu.rushhour;
+package hu.rushhour.model;
 
 public record PlayerScore(String name, int wins) {
 

@@ -1,6 +1,9 @@
 package hu.rushhour;
 
 import java.sql.SQLException;
+
+import hu.rushhour.game.Game;
+import hu.rushhour.persistence.DatabaseManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

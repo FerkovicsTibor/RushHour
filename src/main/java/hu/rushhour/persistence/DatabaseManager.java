@@ -1,4 +1,6 @@
-package hu.rushhour;
+package hu.rushhour.persistence;
+
+import hu.rushhour.model.PlayerScore;
 
 import java.sql.Connection;
 import java.sql.DriverManager;

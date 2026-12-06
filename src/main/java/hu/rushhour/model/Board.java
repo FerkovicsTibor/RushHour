@@ -1,4 +1,4 @@
-package hu.rushhour;
+package hu.rushhour.model;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -8,9 +8,14 @@ public class Board {
     private final int rows;
     private final int columns;
     private final List<Vehicle> vehicles;
+    private final List<Exit> exits;
     private char winner = '\0';
 
     public Board(int rows, int columns) {
+        this(rows, columns, DefaultExits.create());
+    }
+
+    public Board(int rows, int columns, List<Exit> exits) {
         if (rows <= 0 || columns <= 0) {
             throw new IllegalArgumentException("Érvénytelen táblaméret!");
         }
@@ -18,6 +23,7 @@ public class Board {
         this.rows = rows;
         this.columns = columns;
         this.vehicles = new ArrayList<>();
+        this.exits = List.copyOf(exits);
     }
 
     public int getRows() {
@@ -30,6 +36,10 @@ public class Board {
 
     public List<Vehicle> getVehicles() {
         return List.copyOf(vehicles);
+    }
+
+    public List<Exit> getExits() {
+        return exits;
     }
 
     public Vehicle getVehicle(char id) {
@@ -169,22 +179,27 @@ public class Board {
         }
 
         if (vehicle.horizontal()) {
-            Move exitMove = null;
+            for (Exit exit : exits) {
+                if (exit.vehicleId() == vehicleId) {
+                    Move exitMove = new Move(
+                            vehicleId, getExitDistance(vehicle, exit));
 
-            if (vehicle.id() == 'A') {
-                exitMove = new Move('A', columns - vehicle.column());
-            } else if (vehicle.id() == 'B') {
-                exitMove = new Move('B',
-                        -vehicle.column() - vehicle.length());
-            }
-
-            if (exitMove != null && canExit(exitMove)
-                    && !moves.contains(exitMove)) {
-                moves.add(exitMove);
+                    if (canExit(exitMove) && !moves.contains(exitMove)) {
+                        moves.add(exitMove);
+                    }
+                }
             }
         }
 
         return moves;
+    }
+
+    private int getExitDistance(Vehicle vehicle, Exit exit) {
+        if (exit.edge() == Edge.RIGHT) {
+            return columns - vehicle.column();
+        }
+
+        return -vehicle.column() - vehicle.length();
     }
 
     public boolean canExit(Move move) {
@@ -194,9 +209,19 @@ public class Board {
             return false;
         }
 
-        if (vehicle.id() == 'A'
-                && move.distance() == columns - vehicle.column()) {
+        for (Exit exit : exits) {
+            if (exit.vehicleId() == vehicle.id()
+                    && move.distance() == getExitDistance(vehicle, exit)
+                    && isExitPathClear(vehicle, exit)) {
+                return true;
+            }
+        }
 
+        return false;
+    }
+
+    private boolean isExitPathClear(Vehicle vehicle, Exit exit) {
+        if (exit.edge() == Edge.RIGHT) {
             for (int column = vehicle.column() + vehicle.length();
                  column < columns; column++) {
 
@@ -204,13 +229,7 @@ public class Board {
                     return false;
                 }
             }
-
-            return true;
-        }
-
-        if (vehicle.id() == 'B'
-                && move.distance() == -vehicle.column() - vehicle.length()) {
-
+        } else {
             for (int column = vehicle.column() - 1;
                  column >= 0; column--) {
 
@@ -218,11 +237,9 @@ public class Board {
                     return false;
                 }
             }
-
-            return true;
         }
 
-        return false;
+        return true;
     }
 
     public boolean isGameOver() {

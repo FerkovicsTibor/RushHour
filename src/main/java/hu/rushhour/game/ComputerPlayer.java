@@ -1,4 +1,8 @@
-package hu.rushhour;
+package hu.rushhour.game;
+
+import hu.rushhour.model.Board;
+import hu.rushhour.model.Move;
+import hu.rushhour.model.Vehicle;
 
 import java.util.ArrayList;
 import java.util.List;
